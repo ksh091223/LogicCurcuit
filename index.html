@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Web Digital Logic Circuit Simulator</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* 캔버스 도트 그리드 배경 스타일 */
+    .canvas-grid {
+      background-image: radial-gradient(#334155 1.5px, transparent 1.5px);
+      background-size: 28px 28px;
+    }
+    /* 터치 조작 시 화면 스크롤과의 간섭 방지 */
+    .pin-point {
+      touch-action: none;
+    }
+    /* 스크롤바 디자인 커스텀 */
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 5px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    /* 툴팁 화면공간 고정 배치 스타일 및 미세 가독성 렌더링 */
+    #tooltip {
+      position: fixed;
+      transition: opacity 0.15s ease-out;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen bg-slate-900 text-slate-100 font-sans select-none overflow-hidden">
+
+  <!-- ==========================================
+      1. 상단 헤더 영역
+      ========================================== -->
+  <header class="flex items-center justify-between px-4 sm:px-6 py-4 bg-slate-800 border-b border-slate-700 shadow-md z-20">
+    <div class="flex items-center space-x-3">
+      <!-- 모바일 전용 메뉴 버튼 (사이드바 토글) -->
+      <button 
+        id="btn-sidebar-toggle"
+        class="lg:hidden p-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-slate-100 transition-colors"
+        aria-label="메뉴 열기"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+
+      <div class="p-2 bg-indigo-600 rounded-lg text-white font-bold tracking-wider text-base sm:text-lg shadow-inner">
+        DLD
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-xl font-bold text-slate-50 leading-tight">Web Digital Logic Circuit Simulator</h1>
+        <p class="text-[10px] sm:text-xs text-slate-400">모바일 터치 완벽 대응 &amp; 반응형 레이아웃 버전</p>
+      </div>
+    </div>
+
+    <!-- 우측 제어 및 실시간 방문자 상태창 디스플레이 단축 패널 -->
+    <div class="flex items-center space-x-2 sm:space-x-3 shrink-0">
+      
+      <!-- 실시간 방문자 수 카운터 위젯 -->
+      <div class="flex items-center space-x-2 sm:space-x-3 text-[10px] sm:text-xs bg-slate-950/50 px-2 sm:px-3 py-1.5 rounded-lg border border-slate-700/50 shrink-0">
+        <div class="flex items-center space-x-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span class="text-slate-400">오늘:</span>
+          <span id="visitor-today" class="font-mono font-bold text-slate-100">연결대기</span>
+        </div>
+        <div class="w-[1px] h-3 bg-slate-700"></div>
+        <div class="flex items-center space-x-1">
+          <span class="text-slate-400">전체:</span>
+          <span id="visitor-total" class="font-mono font-bold text-slate-100">연결대기</span>
+        </div>
+      </div>
+
+      <!-- 가이드 토글 버튼 -->
+      <button 
+        id="btn-tutorial"
+        class="flex items-center space-x-1 sm:space-x-1.5 px-2.5 sm:px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs sm:text-sm transition-colors text-slate-200"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span class="hidden sm:inline" id="text-tutorial-toggle">가이드 닫기</span>
+      </button>
+      
+      <!-- 초기화 버튼 -->
+      <button 
+        id="btn-reset"
+        class="flex items-center space-x-1 sm:space-x-1.5 px-2.5 sm:px-3 py-1.5 bg-rose-950/40 hover:bg-rose-900/40 border border-rose-800/60 rounded-lg text-xs sm:text-sm text-rose-300 transition-colors"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        <span class="hidden sm:inline">초기화</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==========================================
+      2. 메인 컨텐트 영역 (반응형 슬라이딩 사이드바 + 캔버스)
+      ========================================== -->
+  <div class="flex flex-1 overflow-hidden relative">
+    
+    <!-- 모바일 사이드바 오픈 시 활성화되는 어두운 반투명 블라인드 배경 -->
+    <div 
+      id="sidebar-overlay"
+      class="fixed inset-0 bg-black/60 z-30 transition-opacity duration-300 opacity-0 pointer-events-none lg:hidden"
+    ></div>
+
+    <!-- 반응형 사이드바: 모바일/태블릿에서는 좌측으로 슬라이드 인/아웃 방식 -->
+    <aside 
+      id="sidebar"
+      class="fixed lg:static inset-y-0 left-0 w-72 bg-slate-800 lg:bg-slate-800/50 border-r border-slate-700 lg:border-slate-800 p-5 flex flex-col justify-between overflow-y-auto z-40 transition-transform duration-300 transform -translate-x-full lg:translate-x-0"
+    >
+      <div>
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-semibold tracking-wider uppercase text-indigo-400 flex items-center gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            부품 라이브러리
+          </h2>
+          <!-- 모바일 사이드바용 닫기 버튼 -->
+          <button 
+            id="btn-sidebar-close"
+            class="lg:hidden p-1.5 hover:bg-slate-700 rounded-lg text-slate-400 hover:text-white transition-colors"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <p class="text-xs text-slate-400 mb-5 leading-relaxed">
+          소자를 누르면 캔버스 중앙(현재 화면 한가운데)에 배치됩니다. 
+        </p>
+
+        <!-- 부품 목록 버튼들 -->
+        <div id="sidebar-buttons" class="space-y-2.5">
+          <!-- 스크립트에서 동적으로 렌더링됨 -->
+        </div>
+      </div>
+
+      <!-- 핵심 특성 안내 상자 -->
+      <div class="mt-6 p-4 rounded-xl bg-indigo-950/30 border border-indigo-900/50">
+        <h4 class="text-xs font-bold text-indigo-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12.01" y2="16"/><line x1="12" y1="12" x2="12" y2="12"/></svg>
+          터치 제어 핵심 엔진
+        </h4>
+        <p class="text-[11px] text-slate-300 leading-relaxed space-y-1">
+          • <strong>하이브리드 터치</strong>: 손가락 터치 드래그로 게이트를 쉽게 움직입니다.<br>
+          • <strong>지능형 도선 연결</strong>: 출력 핀을 누르고 밀어서(Swipe) 다른 게이트의 입력 핀에 올려놓으면 자동 연결됩니다.
+        </p>
+      </div>
+    </aside>
+
+    <!-- 오른쪽 메인 캔버스 영역 (대형 캔버스를 위한 overflow-auto 래퍼) -->
+    <main class="flex-1 relative bg-slate-950 overflow-auto">
+      
+      <!-- 가이드 오버레이 -->
+      <div id="tutorial-overlay" class="absolute top-4 left-4 right-4 bg-indigo-950/90 border border-indigo-700/50 rounded-xl p-4 z-20 flex items-start justify-between shadow-lg transition-all duration-300">
+        <div class="flex gap-3">
+          <!-- 체크 아이콘 -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 mt-0.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <div class="text-xs sm:text-sm">
+            <span class="font-semibold text-slate-100">모바일 / 태블릿 가이드:</span>
+            <ul class="list-disc list-inside text-[11px] sm:text-xs text-slate-300 mt-1 space-y-1">
+              <li>좌측 상단 <strong class="text-indigo-400">메뉴 버튼(☰)</strong>을 누르면 언제든지 부품 라이브러리를 열고 닫을 수 있습니다.</li>
+              <li>소자 우측의 <strong class="text-emerald-400">출력 단자(●)</strong>를 가볍게 터치해 다른 소자의 좌측 <strong class="text-indigo-400">입력 단자(○)</strong>로 밀어다 놓으면 도선이 조립됩니다.</li>
+              <li>모바일 및 태블릿 기기에서는 쾌적한 화면 조작을 위해 툴팁 설명창이 나타나지 않습니다.</li>
+            </ul>
+          </div>
+        </div>
+        <button 
+          id="btn-close-tutorial"
+          class="text-slate-400 hover:text-white text-xs font-bold uppercase tracking-wider px-2 py-1 shrink-0"
+        >
+          닫기
+        </button>
+      </div>
+
+      <!-- 확장된 초대형 캔버스 본체 -->
+      <div
+        id="canvas"
+        class="w-[3200px] h-[2400px] relative cursor-crosshair select-none canvas-grid"
+      >
+        <!-- ==========================================
+            SVG 레이어: 실시간 케이블 및 임시 생성선 렌더링
+            ========================================== -->
+        <svg id="svg-layer" class="absolute inset-0 w-full h-full pointer-events-none z-0">
+          <!-- 자바스크립트가 실시간으로 케이블 패스를 여기에 삽입합니다 -->
+        </svg>
+
+        <!-- ==========================================
+            DOM 레이어: 노드(논리 소자) 컨테이너
+            ========================================== -->
+        <div id="nodes-container" class="absolute inset-0 z-10 pointer-events-none">
+          <!-- 자바스크립트가 동적으로 생성한 게이트 컴포넌트들이 여기에 배치됩니다 -->
+        </div>
+
+        <!-- 빈 화면 안내 가이드 -->
+        <div id="empty-state" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-slate-500 hidden">
+          <!-- 경고 아이콘 (SVG) -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mb-2 opacity-60"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <p class="font-semibold text-sm">캔버스가 비어있습니다.</p>
+          <p class="text-xs text-slate-600 mt-1">좌측 라이브러리에서 논리 게이트를 클릭하여 추가해보세요!</p>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- ==========================================
+      3. 하단 푸터 영역
+      ========================================== -->
+  <footer class="px-6 py-2 bg-slate-900 border-t border-slate-800 text-[10px] sm:text-xs text-slate-500 flex justify-between items-center z-10">
+    <div>
+      <span id="stats-text">배치된 소자: 0개 | 와이어 연결: 0개</span>
+    </div>
+    <div class="hidden sm:inline">
+      <span>포트폴리오 평가용 프로토타입 - 대학생 웹 프론트엔드 포트폴리오</span>
+    </div>
+  </footer>
+
+  <!-- ==========================================
+      4. 전역 마우스/터치 툴팁 UI 요소 (Floating Tooltip Card)
+      ========================================== -->
+  <div 
+    id="tooltip" 
+    class="pointer-events-none hidden bg-slate-850/95 border border-slate-700/80 p-3.5 rounded-xl shadow-2xl z-50 max-w-[280px] backdrop-blur-md opacity-0 text-slate-200"
+    style="background-color: rgba(30, 41, 59, 0.95);"
+  >
+    <!-- 동적으로 세부 정보가 삽입되는 공간 -->
+  </div>
+
+  <!-- ==========================================
+      자바스크립트 시뮬레이션 알고리즘 및 UI 엔진
+      ========================================== -->
+  <script>
+    // ==========================================
+    // 0. 구글 시트 연동 설정 (주의: 구글 웹 앱 URL을 여기에 반드시 대입해 주세요)
+    // ==========================================
+    const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzMP1DJOKGSX2sY3qnwB8MDeNMOclf_hGU_z3j0IvaBvfvf_J5ZnfU6cDh7BZL_C-Y/exec"; 
+
+    // 1. 초기 정의 및 상수 설정
+    const NODE_TYPES = {
+      SWITCH: {
+        name: '입력 스위치',
+        inputsCount: 0,
+        outputsCount: 1,
+        color: 'bg-emerald-500',
+        borderColor: 'border-emerald-600',
+        symbol: 'SW',
+        description: '사용자가 직접 터치/클릭을 통해 디지털 신호 상태를 HIGH(1) 또는 LOW(0)로 유연하게 제어하는 수동 입력 장치입니다.',
+        formula: 'Y = SW'
+      },
+      CONSTANT_HIGH: {
+        name: '상수 HIGH (True)',
+        inputsCount: 0,
+        outputsCount: 1,
+        color: 'bg-teal-500',
+        borderColor: 'border-teal-600',
+        symbol: 'TRUE',
+        description: '언제나 높은 전압 상태(참/1/VCC)를 공급하는 고정식 입력 소스입니다. 논리 회로 설계에서 특정 단자를 HIGH로 고정할 때 애용됩니다.',
+        formula: 'Y = 1'
+      },
+      CONSTANT_LOW: {
+        name: '상수 LOW (False)',
+        inputsCount: 0,
+        outputsCount: 1,
+        color: 'bg-slate-600',
+        borderColor: 'border-slate-700',
+        symbol: 'FALSE',
+        description: '언제나 낮은 접지 상태(거짓/0/GND)를 공급하는 고정식 입력 소스입니다. 특정 단자의 오동작 방지를 위해 LOW로 고정(풀다운)할 때 쓰입니다.',
+        formula: 'Y = 0'
+      },
+      AND: {
+        name: 'AND 게이트',
+        inputsCount: 2,
+        outputsCount: 1,
+        color: 'bg-blue-600',
+        borderColor: 'border-blue-700',
+        symbol: 'AND',
+        description: '논리곱 연산기입니다. 입력으로 주어지는 모든 도선의 신호가 동시에 1(참)일 때만 결과로 1을 내보냅니다.',
+        formula: 'Y = A · B · C...'
+      },
+      OR: {
+        name: 'OR 게이트',
+        inputsCount: 2,
+        outputsCount: 1,
+        color: 'bg-indigo-600',
+        borderColor: 'border-indigo-700',
+        symbol: 'OR',
+        description: '논리합 연산기입니다. 여러 입력선 중에서 단 한 개 이상에 1(참) 신호가 공급되면 최종 출력으로 즉시 1을 보냅니다.',
+        formula: 'Y = A + B + C...'
+      },
+      NOT: {
+        name: 'NOT 게이트',
+        inputsCount: 1,
+        outputsCount: 1,
+        color: 'bg-amber-600',
+        borderColor: 'border-amber-700',
+        symbol: 'NOT',
+        description: '논리 반전(Inverter) 게이트입니다. 입력단자로 유입된 0 또는 1 신호의 참/거짓 값을 정반대로 뒤집어서 내보냅니다.',
+        formula: "Y = A' (A 위에 Bar)"
+      },
+      XOR: {
+        name: 'XOR 게이트',
+        inputsCount: 2,
+        outputsCount: 1,
+        color: 'bg-teal-650',
+        borderColor: 'border-teal-750',
+        symbol: 'XOR',
+        description: '배타적 논리합입니다. 2개 입력 시 서로 다른 논리값 상태일 때만 1을 출력하고, 홀수 개의 참 입력에서 최종 참을 출력합니다.',
+        formula: 'Y = A ⊕ B'
+      },
+      NOR: {
+        name: 'NOR 게이트',
+        inputsCount: 2,
+        outputsCount: 1,
+        color: 'bg-rose-700',
+        borderColor: 'border-rose-800',
+        symbol: 'NOR',
+        description: '논리합 부정입니다. OR 게이트의 결과물에 NOT을 연계한 것과 같으며, 오직 모든 입력 신호가 0일 경우에만 1을 출력합니다.',
+        formula: "Y = (A + B)'"
+      },
+      NAND: {
+        name: 'NAND 게이트',
+        inputsCount: 2,
+        outputsCount: 1,
+        color: 'bg-fuchsia-600',
+        borderColor: 'border-fuchsia-700',
+        symbol: 'NAND',
+        description: '논리곱 부정입니다. AND의 출력을 반전한 형태로, 반도체 제조 공정에서 가장 범용적으로 쓰이는 핵심 회로입니다.',
+        formula: "Y = (A · B)'"
+      },
+      XNOR: {
+        name: 'XNOR 게이트',
+        inputsCount: 2,
+        outputsCount: 1,
+        color: 'bg-cyan-600',
+        borderColor: 'border-cyan-700',
+        symbol: 'XNOR',
+        description: '동치(Equivalence) 비교 장치입니다. 두 개의 입력값이 서로 완벽하게 일치하는 조건(둘 다 0이거나 둘 다 1)일 때 1을 내보냅니다.',
+        formula: "Y = (A ⊕ B)'"
+      },
+      LED: {
+        name: '출력 LED',
+        inputsCount: 1,
+        outputsCount: 0,
+        color: 'bg-rose-500',
+        borderColor: 'border-rose-600',
+        symbol: 'OUT',
+        description: '최종 연산 결과의 정합성을 한눈에 판단하는 수신기 전등입니다. HIGH(1) 상태 신호가 도달하면 예쁘고 밝은 붉은색 전구가 점등됩니다.',
+        formula: 'Active High Light'
+      }
+    };
+
+    const VARIABLE_GATES = ['AND', 'OR', 'XOR', 'NOR', 'NAND', 'XNOR'];
+
+    const INITIAL_NODES = [
+      { id: 'node-sw1', type: 'SWITCH', x: 150, y: 150, inputs: [], outputs: [false] },
+      { id: 'node-sw2', type: 'SWITCH', x: 150, y: 300, inputs: [], outputs: [true] },
+      { id: 'node-and', type: 'AND', x: 380, y: 210, inputs: [false, false], outputs: [false] },
+      { id: 'node-led', type: 'LED', x: 620, y: 220, inputs: [false], outputs: [] }
+    ];
+
+    const INITIAL_CONNECTIONS = [
+      { id: 'conn-1', fromNode: 'node-sw1', fromPin: 0, toNode: 'node-and', toPin: 0 },
+      { id: 'conn-2', fromNode: 'node-sw2', fromPin: 0, toNode: 'node-and', toPin: 1 },
+      { id: 'conn-3', fromNode: 'node-and', fromPin: 0, toNode: 'node-led', toPin: 0 }
+    ];
+
+    const state = {
+      nodes: JSON.parse(JSON.stringify(INITIAL_NODES)),
+      connections: JSON.parse(JSON.stringify(INITIAL_CONNECTIONS)),
+      draggingNodeId: null,
+      dragOffset: { x: 0, y: 0 },
+      activeConnectionSource: null, 
+      mousePos: { x: 0, y: 0 },
+      showTutorial: true,
+      sidebarOpen: false 
+    };
+
+    const canvas = document.getElementById('canvas');
+    const svgLayer = document.getElementById('svg-layer');
+    const nodesContainer = document.getElementById('nodes-container');
+    const sidebarButtons = document.getElementById('sidebar-buttons');
+    const emptyState = document.getElementById('empty-state');
+    const statsText = document.getElementById('stats-text');
+    const tutorialOverlay = document.getElementById('tutorial-overlay');
+    const btnTutorial = document.getElementById('btn-tutorial');
+    const textTutorialToggle = document.getElementById('text-tutorial-toggle');
+    const btnReset = document.getElementById('btn-reset');
+    const btnCloseTutorial = document.getElementById('btn-close-tutorial');
+    const tooltip = document.getElementById('tooltip');
+
+    const btnSidebarToggle = document.getElementById('btn-sidebar-toggle');
+    const btnSidebarClose = document.getElementById('btn-sidebar-close');
+    const sidebar = document.getElementById('sidebar');
+    const sidebarOverlay = document.getElementById('sidebar-overlay');
+
+    // ==========================================
+    // 1. 실시간 구글 시트 연동 카운터 통신 함수
+    // ==========================================
+    async function updateVisitorStats() {
+      const todayEl = document.getElementById('visitor-today');
+      const totalEl = document.getElementById('visitor-total');
+
+      if (!GAS_WEBAPP_URL || GAS_WEBAPP_URL === "YOUR_GAS_WEBAPP_URL_HERE") {
+        todayEl.textContent = "연결안됨";
+        totalEl.textContent = "연결안됨";
+        todayEl.classList.add("text-slate-500");
+        totalEl.classList.add("text-slate-500");
+        console.warn("방문자 카운터를 시트와 연동하려면 Apps Script 배포 후 GAS_WEBAPP_URL 상수에 배포 링크를 기입해 주세요.");
+        return;
+      }
+
+      try {
+        const response = await fetch(GAS_WEBAPP_URL);
+        const data = await response.json();
+
+        if (data.success) {
+          todayEl.textContent = Number(data.today).toLocaleString();
+          totalEl.textContent = Number(data.total).toLocaleString();
+          todayEl.classList.remove("text-slate-500");
+          totalEl.classList.remove("text-slate-500");
+        } else {
+          throw new Error(data.error);
+        }
+      } catch (err) {
+        console.error("방문자 통계 연동 실패: ", err);
+        todayEl.textContent = "오류";
+        totalEl.textContent = "오류";
+        todayEl.classList.add("text-rose-400");
+        totalEl.classList.add("text-rose-400");
+      }
+    }
+
+    // ==========================================
+    // 2. 전역 대화형 툴팁 표시 및 조작 유틸 함수
+    // ==========================================
+    function showTooltip(e, type) {
+      const isTouchDevice = window.matchMedia("(pointer: coarse)").matches || ('ontouchstart' in window);
+      const isMobileScreen = window.innerWidth < 1024;
+      if (isTouchDevice || isMobileScreen) {
+        hideTooltip();
+        return;
+      }
+
+      const config = NODE_TYPES[type];
+      if (!config) return;
+
+      tooltip.innerHTML = `
+        <div class="flex items-center space-x-2.5 mb-2 border-b border-slate-700/50 pb-2">
+          <div class="w-6 h-6 rounded flex items-center justify-center font-bold text-[10px] text-white shadow ${config.color}">
+            ${config.symbol}
+          </div>
+          <div>
+            <h4 class="font-bold text-xs text-white">${config.name}</h4>
+            <span class="text-[9px] font-mono text-indigo-400 font-semibold">${config.formula}</span>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-300 leading-relaxed font-normal">${config.description}</p>
+      `;
+      tooltip.classList.remove('hidden');
+      setTimeout(() => {
+        tooltip.style.opacity = '1';
+      }, 10);
+      moveTooltip(e);
+    }
+
+    function moveTooltip(e) {
+      const clientX = e.clientX || (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
+      const clientY = e.clientY || (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
+      
+      const offsetX = 16;
+      const offsetY = 16;
+      
+      const tooltipHeight = tooltip.offsetHeight || 120;
+      const finalY = (clientY + offsetY + tooltipHeight > window.innerHeight) 
+        ? clientY - tooltipHeight - 16 
+        : clientY + offsetY;
+
+      tooltip.style.left = `${clientX + offsetX}px`;
+      tooltip.style.top = `${finalY}px`;
+    }
+
+    function hideTooltip() {
+      tooltip.style.opacity = '0';
+      tooltip.classList.add('hidden');
+    }
+
+    // ==========================================
+    // 3. 모바일 사이드바 드로어 핸들링
+    // ==========================================
+    function openSidebar() {
+      state.sidebarOpen = true;
+      sidebar.classList.remove('-translate-x-full');
+      sidebarOverlay.classList.remove('pointer-events-none', 'opacity-0');
+      sidebarOverlay.classList.add('opacity-100');
+    }
+
+    function closeSidebar() {
+      state.sidebarOpen = false;
+      sidebar.classList.add('-translate-x-full');
+      sidebarOverlay.classList.remove('opacity-100');
+      sidebarOverlay.classList.add('pointer-events-none', 'opacity-0');
+      hideTooltip();
+    }
+
+    btnSidebarToggle.addEventListener('click', openSidebar);
+    btnSidebarClose.addEventListener('click', closeSidebar);
+    sidebarOverlay.addEventListener('click', closeSidebar);
+
+    // ==========================================
+    // 4. 동적 높이 계산 함수 (가변 핀 개수에 최적화된 새로운 높이 스케일링)
+    // ==========================================
+    function getNodeHeight(node) {
+      if (VARIABLE_GATES.includes(node.type)) {
+        const pinCount = node.inputs ? node.inputs.length : 2;
+        // 더 여유로운 핀 배치를 위해 한 단자당 간격을 늘림
+        return Math.max(100, pinCount * 28 + 44);
+      }
+      return 100; // 기존 80px에서 100px로 대폭 키움 (아이콘이 튀어나오지 않음)
+    }
+
+    // ==========================================
+    // 5. 논리 연산 전파 알고리즘 (동적 입력 핀 대응 개편)
+    // ==========================================
+    function evaluateCircuit() {
+      const nodeMap = {};
+      
+      state.nodes.forEach(node => {
+        nodeMap[node.id] = {
+          ...node,
+          inputs: Array(node.inputs.length).fill(false),
+          outputs: Array(NODE_TYPES[node.type].outputsCount).fill(false)
+        };
+      });
+
+      state.nodes.forEach(node => {
+        if (node.type === 'SWITCH') {
+          nodeMap[node.id].outputs[0] = node.outputs[0];
+        } else if (node.type === 'CONSTANT_HIGH') {
+          nodeMap[node.id].outputs[0] = true;
+        } else if (node.type === 'CONSTANT_LOW') {
+          nodeMap[node.id].outputs[0] = false;
+        }
+      });
+
+      let changed = true;
+      let iteration = 0;
+      const maxIterations = 50; 
+
+      while (changed && iteration < maxIterations) {
+        changed = false;
+        iteration++;
+
+        state.connections.forEach(conn => {
+          const sourceNode = nodeMap[conn.fromNode];
+          const destNode = nodeMap[conn.toNode];
+          
+          if (sourceNode && destNode) {
+            const signalValue = sourceNode.outputs[conn.fromPin];
+            if (destNode.inputs[conn.toPin] !== signalValue) {
+              destNode.inputs[conn.toPin] = signalValue;
+              changed = true;
+            }
+          }
+        });
+
+        Object.keys(nodeMap).forEach(id => {
+          const node = nodeMap[id];
+          let nextOutput = false;
+
+          switch (node.type) {
+            case 'SWITCH':
+            case 'CONSTANT_HIGH':
+            case 'CONSTANT_LOW':
+              break;
+            case 'AND':
+              nextOutput = node.inputs.length > 0 && node.inputs.every(v => v === true);
+              if (node.outputs[0] !== nextOutput) {
+                node.outputs[0] = nextOutput;
+                changed = true;
+              }
+              break;
+            case 'OR':
+              nextOutput = node.inputs.some(v => v === true);
+              if (node.outputs[0] !== nextOutput) {
+                node.outputs[0] = nextOutput;
+                changed = true;
+              }
+              break;
+            case 'NOT':
+              nextOutput = !node.inputs[0];
+              if (node.outputs[0] !== nextOutput) {
+                node.outputs[0] = nextOutput;
+                changed = true;
+              }
+              break;
+            case 'XOR':
+              nextOutput = node.inputs.filter(v => v === true).length % 2 === 1;
+              if (node.outputs[0] !== nextOutput) {
+                node.outputs[0] = nextOutput;
+                changed = true;
+              }
+              break;
+            case 'NOR':
+              nextOutput = !node.inputs.some(v => v === true);
+              if (node.outputs[0] !== nextOutput) {
+                node.outputs[0] = nextOutput;
+                changed = true;
+              }
+              break;
+            case 'NAND':
+              nextOutput = !(node.inputs.length > 0 && node.inputs.every(v => v === true));
+              if (node.outputs[0] !== nextOutput) {
+                node.outputs[0] = nextOutput;
+                changed = true;
+              }
+              break;
+            case 'XNOR':
+              nextOutput = node.inputs.filter(v => v === true).length % 2 === 0;
+              if (node.outputs[0] !== nextOutput) {
+                node.outputs[0] = nextOutput;
+                changed = true;
+              }
+              break;
+            case 'LED':
+              break;
+          }
+        });
+      }
+
+      state.nodes = state.nodes.map(node => ({
+        ...node,
+        inputs: nodeMap[node.id].inputs,
+        outputs: nodeMap[node.id].outputs
+      }));
+    }
+
+    // 핀의 절대 좌표 정보 계산 도우미 (확장된 w-[170px] 가로 너비 기준에 맞춰 보정)
+    function getPinCoordinate(nodeId, pinIndex, isOutput) {
+      const node = state.nodes.find(n => n.id === nodeId);
+      if (!node) return { x: 0, y: 0 };
+
+      const typeConfig = NODE_TYPES[node.type];
+      const width = 170; // [업데이트] 기존 140에서 170으로 보정완료
+      const height = getNodeHeight(node);  
+
+      if (isOutput) {
+        const gap = height / (typeConfig.outputsCount + 1);
+        return {
+          x: node.x + width,
+          y: node.y + gap * (pinIndex + 1)
+        };
+      } else {
+        const inputsCount = node.inputs.length;
+        const gap = height / (inputsCount + 1);
+        return {
+          x: node.x,
+          y: node.y + gap * (pinIndex + 1)
+        };
+      }
+    }
+
+    // ==========================================
+    // 6. 실시간 통합 렌더링 엔진 (대형 블록 대응 가로 폭 w-[170px] 업데이트)
+    // ==========================================
+    function render() {
+      evaluateCircuit();
+
+      if (state.nodes.length === 0) {
+        emptyState.classList.remove('hidden');
+      } else {
+        emptyState.classList.add('hidden');
+      }
+
+      statsText.textContent = `배치된 소자: ${state.nodes.length}개 | 와이어 연결: ${state.connections.length}개`;
+
+      nodesContainer.innerHTML = '';
+      state.nodes.forEach(node => {
+        const config = NODE_TYPES[node.type];
+        const isHighNode = (node.type === 'SWITCH' && node.outputs[0]) || (node.type === 'CONSTANT_HIGH');
+        const isLedOn = node.type === 'LED' && node.inputs[0];
+        const currentHeight = getNodeHeight(node);
+
+        // 노드 랩퍼 엘리먼트 생성 (가로 너비 w-[170px] 적용)
+        const nodeEl = document.createElement('div');
+        nodeEl.className = `absolute w-[170px] rounded-xl border bg-slate-900/95 shadow-lg select-none pointer-events-auto transition-shadow hover:shadow-indigo-500/10 cursor-grab active:cursor-grabbing ${
+          isHighNode ? 'border-emerald-500 shadow-emerald-500/5' :
+          node.type === 'LED' && isLedOn ? 'border-rose-500 shadow-rose-500/10' :
+          'border-slate-700'
+        }`;
+        nodeEl.style.left = `${node.x}px`;
+        nodeEl.style.top = `${node.y}px`;
+        nodeEl.style.height = `${currentHeight}px`;
+
+        nodeEl.addEventListener('mousedown', (e) => {
+          if (e.target.closest('.pin-point') || e.target.closest('button')) return;
+          state.draggingNodeId = node.id;
+          
+          const rect = canvas.getBoundingClientRect();
+          state.dragOffset = {
+            x: (e.clientX - rect.left) - node.x,
+            y: (e.clientY - rect.top) - node.y
+          };
+        });
+
+        nodeEl.addEventListener('touchstart', (e) => {
+          if (e.target.closest('.pin-point') || e.target.closest('button')) return;
+          state.draggingNodeId = node.id;
+          
+          const touch = e.touches[0];
+          const rect = canvas.getBoundingClientRect();
+          state.dragOffset = {
+            x: (touch.clientX - rect.left) - node.x,
+            y: (touch.clientY - rect.top) - node.y
+          };
+        }, { passive: true });
+
+        nodeEl.addEventListener('mouseenter', (e) => {
+          showTooltip(e, node.type);
+        });
+        nodeEl.addEventListener('mousemove', (e) => {
+          moveTooltip(e);
+        });
+        nodeEl.addEventListener('mouseleave', () => {
+          hideTooltip();
+        });
+
+        let centerControlHTML = '';
+        if (node.type === 'SWITCH') {
+          centerControlHTML = `
+            <button
+              onclick="toggleSwitch('${node.id}')"
+              class="px-3 py-1.5 text-xs font-black rounded-md transition-all shadow ${
+                isHighNode 
+                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 scale-105 shadow-emerald-500/20' 
+                  : 'bg-slate-700 hover:bg-slate-600 text-slate-300'
+              }"
+            >
+              ${isHighNode ? 'HIGH (1)' : 'LOW (0)'}
+            </button>
+          `;
+        } else if (node.type === 'CONSTANT_HIGH') {
+          centerControlHTML = `
+            <div class="px-3 py-2 text-xs font-black rounded-md bg-emerald-500 text-slate-950 shadow shadow-emerald-500/20 flex items-center justify-center space-x-1.5 w-full max-w-[120px]">
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-950 animate-pulse"></span>
+              <span>TRUE (1)</span>
+            </div>
+          `;
+        } else if (node.type === 'CONSTANT_LOW') {
+          centerControlHTML = `
+            <div class="px-3 py-2 text-xs font-black rounded-md bg-slate-800 text-slate-400 border border-slate-700/60 shadow flex items-center justify-center space-x-1.5 w-full max-w-[120px]">
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+              <span>FALSE (0)</span>
+            </div>
+          `;
+        } else if (node.type === 'LED') {
+          centerControlHTML = `
+            <div class="flex flex-col items-center">
+              <div class="w-6 h-6 rounded-full transition-all duration-200 border ${
+                isLedOn 
+                  ? 'bg-rose-500 border-rose-400 shadow-[0_0_12px_#f43f5e] scale-110' 
+                  : 'bg-slate-800 border-slate-600'
+              }"></div>
+              <span class="text-[10px] font-bold mt-1.5 text-slate-400">
+                ${isLedOn ? 'ACTIVE' : 'OFF'}
+              </span>
+            </div>
+          `;
+        } else {
+          const isVariable = VARIABLE_GATES.includes(node.type);
+          centerControlHTML = `
+            <div class="flex flex-col items-center">
+              <div class="w-10 h-10 rounded-lg flex items-center justify-center font-black text-xs text-slate-100 ${config.color} border ${config.borderColor} shadow-inner shadow-black/20">
+                ${config.symbol}
+              </div>
+              ${isVariable ? `
+                <div class="flex items-center justify-center space-x-2 mt-2 bg-slate-800/90 px-2.5 py-0.5 rounded border border-slate-700/50">
+                  <button 
+                    onclick="changeInputsCount('${node.id}', -1)" 
+                    class="hover:text-rose-400 text-[13px] font-bold px-2 py-0.5 transition-colors select-none" 
+                    title="입력 단자 줄이기"
+                  >
+                    -
+                  </button>
+                  <span class="font-mono text-[10px] text-slate-300 font-bold">${node.inputs.length}P</span>
+                  <button 
+                    onclick="changeInputsCount('${node.id}', 1)" 
+                    class="hover:text-emerald-400 text-[13px] font-bold px-2 py-0.5 transition-colors select-none" 
+                    title="입력 단자 늘리기"
+                  >
+                    +
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }
+
+        let inputPinsHTML = '';
+        const currentInputsCount = node.inputs.length;
+        for (let i = 0; i < currentInputsCount; i++) {
+          const pinVal = node.inputs[i];
+          inputPinsHTML += `
+            <div
+              data-node-id="${node.id}"
+              data-pin-idx="${i}"
+              data-type="input"
+              class="pin-point w-3.5 h-3.5 rounded-full border-2 cursor-pointer transition-all ${
+                pinVal
+                  ? 'bg-emerald-500 border-emerald-400 scale-110 shadow-[0_0_6px_#10b981]' 
+                  : 'bg-slate-800 border-slate-500 hover:border-slate-300'
+              }"
+              title="Input ${i + 1}"
+            ></div>
+          `;
+        }
+
+        let outputPinsHTML = '';
+        for (let i = 0; i < config.outputsCount; i++) {
+          const pinVal = node.outputs[i];
+          outputPinsHTML += `
+            <div
+              data-node-id="${node.id}"
+              data-pin-idx="${i}"
+              data-type="output"
+              class="pin-point w-3.5 h-3.5 rounded-full border-2 cursor-pointer transition-all ${
+                pinVal 
+                  ? 'bg-emerald-400 border-emerald-300 scale-110 shadow-[0_0_6px_#10b981]' 
+                  : 'bg-slate-700 border-slate-500 hover:border-slate-400'
+              }"
+              title="Output ${i + 1}"
+            ></div>
+          `;
+        }
+
+        // 헤더 세로 사이즈 36px를 제한 순수 세로 바디 높이 측정
+        const bodyHeight = currentHeight - 36; 
+        nodeEl.innerHTML = `
+          <div class="flex items-center justify-between px-2.5 py-1.5 h-[36px] bg-slate-800/80 rounded-t-xl border-b border-slate-700/60">
+            <span class="text-[10px] font-bold text-slate-300 tracking-wider">${config.name}</span>
+            <button
+              onclick="deleteNode('${node.id}')"
+              class="text-slate-500 hover:text-rose-400 transition-colors p-0.5"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between px-3 relative" style="height: ${bodyHeight}px;">
+            <div class="absolute left-0 top-0 bottom-0 flex flex-col justify-around -translate-x-1.5 z-20">
+              ${inputPinsHTML}
+            </div>
+
+            <div class="flex-1 flex items-center justify-center">
+              ${centerControlHTML}
+            </div>
+
+            <div class="absolute right-0 top-0 bottom-0 flex flex-col justify-around translate-x-1.5 z-20">
+              ${outputPinsHTML}
+            </div>
+          </div>
+        `;
+
+        nodesContainer.appendChild(nodeEl);
+      });
+
+      renderWires();
+    }
+
+    function renderWires() {
+      let svgContent = '';
+
+      state.connections.forEach(conn => {
+        const fromCoord = getPinCoordinate(conn.fromNode, conn.fromPin, true);
+        const toCoord = getPinCoordinate(conn.toNode, conn.toPin, false);
+        
+        const sourceNode = state.nodes.find(n => n.id === conn.fromNode);
+        const isHigh = sourceNode ? sourceNode.outputs[conn.fromPin] : false;
+        
+        const dx = Math.abs(toCoord.x - fromCoord.x) * 0.5;
+        const pathData = `M ${fromCoord.x} ${fromCoord.y} C ${fromCoord.x + dx} ${fromCoord.y}, ${toCoord.x - dx} ${toCoord.y}, ${toCoord.x} ${toCoord.y}`;
+        
+        const midX = (fromCoord.x + toCoord.x) / 2;
+        const midY = (fromCoord.y + toCoord.y) / 2;
+
+        svgContent += `
+          <g class="pointer-events-auto group">
+            <path
+              d="${pathData}"
+              fill="none"
+              stroke="transparent"
+              stroke-width="12"
+              class="cursor-pointer"
+            />
+            <path
+              d="${pathData}"
+              fill="none"
+              stroke="${isHigh ? '#10b981' : '#475569'}"
+              stroke-width="3.5"
+              class="transition-colors duration-150 ${isHigh ? 'drop-shadow-[0_0_5px_rgba(16,185,129,0.7)]' : ''}"
+            />
+            <circle
+              cx="${midX}"
+              cy="${midY}"
+              r="7"
+              class="fill-rose-500 opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity duration-150"
+              onclick="deleteConnection('${conn.id}')"
+            />
+          </g>
+        `;
+      });
+
+      if (state.activeConnectionSource) {
+        const fromCoord = getPinCoordinate(state.activeConnectionSource.nodeId, state.activeConnectionSource.pinIndex, true);
+        const dx = Math.abs(state.mousePos.x - fromCoord.x) * 0.5;
+        const tempPath = `M ${fromCoord.x} ${fromCoord.y} C ${fromCoord.x + dx} ${fromCoord.y}, ${state.mousePos.x - dx} ${state.mousePos.y}, ${state.mousePos.x} ${state.mousePos.y}`;
+        
+        svgContent += `
+          <path
+            d="${tempPath}"
+            fill="none"
+            stroke="#818cf8"
+            stroke-width="2.5"
+            stroke-dasharray="4 3"
+          />
+        `;
+      }
+
+      svgLayer.innerHTML = svgContent;
+    }
+
+    function changeInputsCount(nodeId, delta) {
+      const node = state.nodes.find(n => n.id === nodeId);
+      if (!node || !VARIABLE_GATES.includes(node.type)) return;
+
+      const currentCount = node.inputs.length;
+      const newCount = Math.max(2, Math.min(currentCount + delta, 8));
+
+      if (currentCount === newCount) return;
+
+      if (newCount < currentCount) {
+        state.connections = state.connections.filter(
+          conn => !(conn.toNode === nodeId && conn.toPin >= newCount)
+        );
+        node.inputs = node.inputs.slice(0, newCount);
+      } else {
+        const diff = newCount - currentCount;
+        node.inputs = [...node.inputs, ...Array(diff).fill(false)];
+      }
+
+      render();
+    }
+
+    function addNode(type) {
+      const typeConfig = NODE_TYPES[type];
+      
+      let defaultOutputs;
+      if (type === 'CONSTANT_HIGH') {
+        defaultOutputs = [true];
+      } else if (type === 'CONSTANT_LOW') {
+        defaultOutputs = [false];
+      } else {
+        defaultOutputs = Array(typeConfig.outputsCount).fill(type === 'NOT');
+      }
+
+      const defaultInputs = Array(typeConfig.inputsCount).fill(false);
+
+      const mainContainer = canvas.parentElement;
+      const scrollX = mainContainer ? mainContainer.scrollLeft : 0;
+      const scrollY = mainContainer ? mainContainer.scrollTop : 0;
+      const rect = mainContainer.getBoundingClientRect();
+
+      // [업데이트] 넓어진 가로폭 170px 보정을 반영하여 정중앙 배치 연산
+      const targetX = scrollX + (rect.width / 2 - 85) + (Math.random() * 40 - 20);
+      const targetY = scrollY + (rect.height / 2 - 50) + (Math.random() * 40 - 20);
+
+      const newNode = {
+        id: `node-${Date.now()}`,
+        type,
+        x: Math.max(10, Math.min(targetX, 3200 - 180)),
+        y: Math.max(10, Math.min(targetY, 2400 - 110)),
+        inputs: defaultInputs,
+        outputs: defaultOutputs
+      };
+
+      state.nodes.push(newNode);
+      
+      if (window.innerWidth < 1024) {
+        closeSidebar();
+      }
+
+      render();
+    }
+
+    function deleteNode(id) {
+      state.nodes = state.nodes.filter(n => n.id !== id);
+      state.connections = state.connections.filter(c => c.fromNode !== id && c.toNode !== id);
+      hideTooltip();
+      render();
+    }
+
+    function toggleSwitch(id) {
+      const node = state.nodes.find(n => n.id === id);
+      if (node && node.type === 'SWITCH') {
+        node.outputs[0] = !node.outputs[0];
+        render();
+      }
+    }
+
+    function deleteConnection(id) {
+      state.connections = state.connections.filter(c => c.id !== id);
+      render();
+    }
+
+    function handleMove(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = clientX - rect.left;
+      const mouseY = clientY - rect.top;
+
+      if (state.draggingNodeId) {
+        // [업데이트] 넓어진 가로세로 폭(170px x 100px)에 대응하도록 캔버스 외곽 바운더리 체크 보정
+        const targetX = Math.max(10, Math.min(mouseX - state.dragOffset.x, 3200 - 180));
+        const targetY = Math.max(10, Math.min(mouseY - state.dragOffset.y, 2400 - 110));
+        
+        const node = state.nodes.find(n => n.id === state.draggingNodeId);
+        if (node) {
+          node.x = targetX;
+          node.y = targetY;
+
+          const nodeDomElements = nodesContainer.children;
+          for (let dom of nodeDomElements) {
+            if (dom.style.left === `${targetX}px` || dom.innerHTML.includes(`deleteNode('${node.id}')`)) {
+              dom.style.left = `${targetX}px`;
+              dom.style.top = `${targetY}px`;
+            }
+          }
+          renderWires();
+        }
+      } else if (state.activeConnectionSource) {
+        state.mousePos = { x: mouseX, y: mouseY };
+        renderWires();
+      }
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      handleMove(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('touchmove', (e) => {
+      if (state.draggingNodeId || state.activeConnectionSource) {
+        const touch = e.touches[0];
+        handleMove(touch.clientX, touch.clientY);
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    window.addEventListener('mouseup', () => {
+      state.draggingNodeId = null;
+      if (state.activeConnectionSource) {
+        state.activeConnectionSource = null;
+        renderWires();
+      }
+    });
+
+    window.addEventListener('touchend', () => {
+      state.draggingNodeId = null;
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      const pin = e.target.closest('.pin-point');
+      if (!pin) return;
+      
+      const nodeId = pin.dataset.nodeId;
+      const pinIdx = parseInt(pin.dataset.pinIdx);
+      const isOutput = pin.dataset.type === 'output';
+
+      if (isOutput) {
+        const rect = canvas.getBoundingClientRect();
+        state.activeConnectionSource = { nodeId, pinIndex: pinIdx };
+        state.mousePos = {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top
+        };
+        renderWires();
+      }
+    });
+
+    canvas.addEventListener('mouseup', (e) => {
+      const pin = e.target.closest('.pin-point');
+      if (!pin || !state.activeConnectionSource) return;
+
+      const nodeId = pin.dataset.nodeId;
+      const pinIdx = parseInt(pin.dataset.pinIdx);
+      const isInput = pin.dataset.type === 'input';
+
+      if (isInput && state.activeConnectionSource.nodeId !== nodeId) {
+        state.connections = state.connections.filter(
+          conn => !(conn.toNode === nodeId && conn.toPin === pinIdx)
+        );
+
+        state.connections.push({
+          id: `conn-${Date.now()}`,
+          fromNode: state.activeConnectionSource.nodeId,
+          fromPin: state.activeConnectionSource.pinIndex,
+          toNode: nodeId,
+          toPin: pinIdx
+        });
+      }
+      
+      state.activeConnectionSource = null;
+      render();
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+      const pin = e.target.closest('.pin-point');
+      if (!pin) return;
+      
+      const nodeId = pin.dataset.nodeId;
+      const pinIdx = parseInt(pin.dataset.pinIdx);
+      const isOutput = pin.dataset.type === 'output';
+
+      if (isOutput) {
+        const rect = canvas.getBoundingClientRect();
+        const touch = e.touches[0];
+        state.activeConnectionSource = { nodeId, pinIndex: pinIdx };
+        state.mousePos = {
+          x: touch.clientX - rect.left,
+          y: touch.clientY - rect.top
+        };
+        renderWires();
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (e) => {
+      if (!state.activeConnectionSource) return;
+
+      const changedTouch = e.changedTouches[0];
+      const elementOnDrop = document.elementFromPoint(changedTouch.clientX, changedTouch.clientY);
+      const pin = elementOnDrop ? elementOnDrop.closest('.pin-point') : null;
+
+      if (pin) {
+        const nodeId = pin.dataset.nodeId;
+        const pinIdx = parseInt(pin.dataset.pinIdx);
+        const isInput = pin.dataset.type === 'input';
+
+        if (isInput && state.activeConnectionSource.nodeId !== nodeId) {
+          state.connections = state.connections.filter(
+            conn => !(conn.toNode === nodeId && conn.toPin === pinIdx)
+          );
+
+          state.connections.push({
+            id: `conn-${Date.now()}`,
+            fromNode: state.activeConnectionSource.nodeId,
+            fromPin: state.activeConnectionSource.pinIndex,
+            toNode: nodeId,
+            toPin: pinIdx
+          });
+        }
+      }
+
+      state.activeConnectionSource = null;
+      render();
+    });
+
+    function initSidebar() {
+      sidebarButtons.innerHTML = '';
+      Object.entries(NODE_TYPES).forEach(([typeKey, details]) => {
+        const btn = document.createElement('button');
+        btn.className = "w-full flex items-center justify-between p-3 rounded-xl border border-slate-700/60 bg-slate-800 hover:bg-slate-700/60 transition-all hover:scale-[1.01] active:scale-95 text-left group touch-manipulation";
+        btn.onclick = () => addNode(typeKey);
+
+        btn.addEventListener('mouseenter', (e) => {
+          showTooltip(e, typeKey);
+        });
+        btn.addEventListener('mousemove', (e) => {
+          moveTooltip(e);
+        });
+        btn.addEventListener('mouseleave', () => {
+          hideTooltip();
+        });
+
+        const isVar = VARIABLE_GATES.includes(typeKey);
+        const pinLabel = isVar ? '가변(2~8)' : details.inputsCount;
+
+        btn.innerHTML = `
+          <div class="flex items-center space-x-3">
+            <div class="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-[10px] text-white ${details.color}">
+              ${details.symbol}
+            </div>
+            <div>
+              <h3 class="font-medium text-xs group-hover:text-white transition-colors">${details.name}</h3>
+              <p class="text-[10px] text-slate-400">
+                입력 ${pinLabel} / 출력 ${details.outputsCount}
+              </p>
+            </div>
+          </div>
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-slate-500 group-hover:text-indigo-400 transition-colors"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        `;
+        sidebarButtons.appendChild(btn);
+      });
+    }
+
+    btnReset.addEventListener('click', () => {
+      state.nodes = JSON.parse(JSON.stringify(INITIAL_NODES));
+      state.connections = JSON.parse(JSON.stringify(INITIAL_CONNECTIONS));
+      render();
+    });
+
+    function toggleTutorial() {
+      state.showTutorial = !state.showTutorial;
+      if (state.showTutorial) {
+        tutorialOverlay.classList.remove('hidden');
+        textTutorialToggle.textContent = '가이드 닫기';
+      } else {
+        tutorialOverlay.classList.add('hidden');
+        textTutorialToggle.textContent = '가이드 열기';
+      }
+    }
+
+    btnTutorial.addEventListener('click', toggleTutorial);
+    btnCloseTutorial.addEventListener('click', toggleTutorial);
+
+    initSidebar();
+    render();
+    updateVisitorStats();
+  </script>
+</body>
+</html>
