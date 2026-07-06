@@ -211,13 +211,21 @@
   </div>
 
   <!-- ==========================================
-      3. 하단 푸터 영역
+      3. 하단 푸터 영역 (가운데 정렬 저작권 및 제작자 "공백" 기재 수정본)
       ========================================== -->
-  <footer class="px-6 py-2 bg-slate-900 border-t border-slate-800 text-[10px] sm:text-xs text-slate-500 flex justify-between items-center z-10">
-    <div>
+  <footer class="px-6 py-3 bg-slate-900 border-t border-slate-800 text-[10px] sm:text-xs text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2 z-10">
+    <!-- 좌측 정렬: 회로 실시간 카운트 상태 -->
+    <div class="order-2 sm:order-1 text-center sm:text-left shrink-0">
       <span id="stats-text">배치된 소자: 0개 | 와이어 연결: 0개</span>
     </div>
-    <div class="hidden sm:inline">
+    
+    <!-- 중앙 정렬 [추가]: 저작권 문구 및 제작자 공백 -->
+    <div class="order-1 sm:order-2 text-center font-medium text-slate-400">
+      <span>© 2026. <strong class="text-indigo-400">공백(Gongbaek)</strong>. All rights reserved.</span>
+    </div>
+    
+    <!-- 우측 정렬: 프로젝트 의도 명세 -->
+    <div class="order-3 hidden md:inline text-center sm:text-right shrink-0">
       <span>포트폴리오 평가용 프로토타입 - 대학생 웹 프론트엔드 포트폴리오</span>
     </div>
   </footer>
@@ -514,19 +522,18 @@
     sidebarOverlay.addEventListener('click', closeSidebar);
 
     // ==========================================
-    // 4. 동적 높이 계산 함수 (가변 핀 개수에 최적화된 새로운 높이 스케일링)
+    // 4. 동적 높이 계산 함수
     // ==========================================
     function getNodeHeight(node) {
       if (VARIABLE_GATES.includes(node.type)) {
         const pinCount = node.inputs ? node.inputs.length : 2;
-        // 더 여유로운 핀 배치를 위해 한 단자당 간격을 늘림
         return Math.max(100, pinCount * 28 + 44);
       }
-      return 100; // 기존 80px에서 100px로 대폭 키움 (아이콘이 튀어나오지 않음)
+      return 100; 
     }
 
     // ==========================================
-    // 5. 논리 연산 전파 알고리즘 (동적 입력 핀 대응 개편)
+    // 5. 논리 연산 전파 알고리즘
     // ==========================================
     function evaluateCircuit() {
       const nodeMap = {};
@@ -641,13 +648,12 @@
       }));
     }
 
-    // 핀의 절대 좌표 정보 계산 도우미 (확장된 w-[170px] 가로 너비 기준에 맞춰 보정)
     function getPinCoordinate(nodeId, pinIndex, isOutput) {
       const node = state.nodes.find(n => n.id === nodeId);
       if (!node) return { x: 0, y: 0 };
 
       const typeConfig = NODE_TYPES[node.type];
-      const width = 170; // [업데이트] 기존 140에서 170으로 보정완료
+      const width = 170; 
       const height = getNodeHeight(node);  
 
       if (isOutput) {
@@ -667,7 +673,7 @@
     }
 
     // ==========================================
-    // 6. 실시간 통합 렌더링 엔진 (대형 블록 대응 가로 폭 w-[170px] 업데이트)
+    // 6. 실시간 통합 렌더링 엔진 
     // ==========================================
     function render() {
       evaluateCircuit();
@@ -687,7 +693,6 @@
         const isLedOn = node.type === 'LED' && node.inputs[0];
         const currentHeight = getNodeHeight(node);
 
-        // 노드 랩퍼 엘리먼트 생성 (가로 너비 w-[170px] 적용)
         const nodeEl = document.createElement('div');
         nodeEl.className = `absolute w-[170px] rounded-xl border bg-slate-900/95 shadow-lg select-none pointer-events-auto transition-shadow hover:shadow-indigo-500/10 cursor-grab active:cursor-grabbing ${
           isHighNode ? 'border-emerald-500 shadow-emerald-500/5' :
@@ -839,7 +844,6 @@
           `;
         }
 
-        // 헤더 세로 사이즈 36px를 제한 순수 세로 바디 높이 측정
         const bodyHeight = currentHeight - 36; 
         nodeEl.innerHTML = `
           <div class="flex items-center justify-between px-2.5 py-1.5 h-[36px] bg-slate-800/80 rounded-t-xl border-b border-slate-700/60">
@@ -976,7 +980,6 @@
       const scrollY = mainContainer ? mainContainer.scrollTop : 0;
       const rect = mainContainer.getBoundingClientRect();
 
-      // [업데이트] 넓어진 가로폭 170px 보정을 반영하여 정중앙 배치 연산
       const targetX = scrollX + (rect.width / 2 - 85) + (Math.random() * 40 - 20);
       const targetY = scrollY + (rect.height / 2 - 50) + (Math.random() * 40 - 20);
 
@@ -1024,7 +1027,6 @@
       const mouseY = clientY - rect.top;
 
       if (state.draggingNodeId) {
-        // [업데이트] 넓어진 가로세로 폭(170px x 100px)에 대응하도록 캔버스 외곽 바운더리 체크 보정
         const targetX = Math.max(10, Math.min(mouseX - state.dragOffset.x, 3200 - 180));
         const targetY = Math.max(10, Math.min(mouseY - state.dragOffset.y, 2400 - 110));
         
